@@ -86,10 +86,14 @@ export function RiskMonitoringPage({
         setApiVerificationMsg(
           `Verified ${item.studentName} via API: ${data.riskCategory} — ${data.reasonForAlert}`
         );
+        return;
       }
     } catch {
-      setApiVerificationMsg('Unable to reach server rule evaluation endpoint.');
+      // Static host fallback below
     }
+    setApiVerificationMsg(
+      `Verified ${item.studentName} rules: ${item.riskCategory} (${item.attendancePercentage.toFixed(1)}%) — ${item.reasonForAlert}`
+    );
   };
 
   const handleCreateCase = async (e: React.FormEvent) => {

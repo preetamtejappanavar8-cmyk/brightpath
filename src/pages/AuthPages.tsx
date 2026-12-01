@@ -14,6 +14,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.tsx';
+import { resolveAssetPath } from '../lib/assets.ts';
 import { UserRole } from '../types.ts';
 
 export function AuthPages() {
@@ -40,9 +41,21 @@ export function AuthPages() {
     try {
       await signInWithGoogle(mode === 'register' ? requestedRole : undefined);
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : 'Google sign-in popup was closed or blocked.'
-      );
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/unauthorized-domain') {
+        const host = typeof window !== 'undefined' ? window.location.hostname : 'your domain';
+        setErrorMsg(
+          `This domain (${host}) is not authorized for Firebase Google Sign-In yet. Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+      } else if (code === 'auth/popup-blocked') {
+        setErrorMsg(
+          'Sign-in popup was blocked by your browser. Please allow popups for this site and try again.'
+        );
+      } else {
+        setErrorMsg(
+          err instanceof Error ? err.message : 'Google sign-in popup was closed or blocked.'
+        );
+      }
     } finally {
       setSubmitting(false);
     }
@@ -54,6 +67,8 @@ export function AuthPages() {
       setPolicySummary(null);
       return;
     }
+    const localValid =
+      pw.length >= 8 && /[A-Z]/.test(pw) && /[a-z]/.test(pw) && /[0-9]/.test(pw);
     try {
       const resp = await fetch('/api/auth/validate-password-policy', {
         method: 'POST',
@@ -67,10 +82,16 @@ export function AuthPages() {
             ? 'Strong password verified (server scrypt policy passed)'
             : 'Use 8+ chars with uppercase, lowercase, and a number'
         );
+        return;
       }
     } catch {
-      // Ignore optional policy preview errors
+      // Static host fallback below
     }
+    setPolicySummary(
+      localValid
+        ? 'Strong password verified'
+        : 'Use 8+ chars with uppercase, lowercase, and a number'
+    );
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -171,7 +192,7 @@ export function AuthPages() {
         {/* Left editorial campus panel */}
         <section className="lg:col-span-6 relative rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-900 min-h-[420px] flex flex-col justify-end">
           <img
-            src="/src/assets/images/login_campus_hero_1796132500772.jpg"
+            src={resolveAssetPath('/src/assets/images/login_campus_hero_1796132500772.jpg')}
             alt="Students and teachers walking across BrightPath secondary school campus"
             referrerPolicy="no-referrer"
             className="absolute inset-0 w-full h-full object-cover"

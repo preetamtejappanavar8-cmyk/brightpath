@@ -1,4 +1,5 @@
 import { BookOpen, Database, GraduationCap, Layers, ShieldCheck } from 'lucide-react';
+import { resolveAssetPath } from '../lib/assets.ts';
 
 export function AboutProjectPage() {
   const entities = [
@@ -21,7 +22,7 @@ export function AboutProjectPage() {
       <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
         <div className="lg:col-span-5 relative min-h-[240px]">
           <img
-            src="/src/assets/images/login_campus_hero_1796132500772.jpg"
+            src={resolveAssetPath('/src/assets/images/login_campus_hero_1796132500772.jpg')}
             alt="BrightPath School Campus"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover"

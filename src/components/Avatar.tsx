@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { resolveAssetPath } from '../lib/assets.ts';
 
 interface AvatarProps {
   name: string;
@@ -22,6 +23,7 @@ const PALETTES = [
 
 export function Avatar({ name, src, size = 'md' }: AvatarProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const resolvedSrc = resolveAssetPath(src);
 
   const initials = name
     .split(' ')
@@ -33,10 +35,10 @@ export function Avatar({ name, src, size = 'md' }: AvatarProps) {
   const paletteIdx =
     name.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % PALETTES.length;
 
-  if (src && !imgFailed) {
+  if (resolvedSrc && !imgFailed) {
     return (
       <img
-        src={src}
+        src={resolvedSrc}
         alt={name}
         referrerPolicy="no-referrer"
         onError={() => setImgFailed(true)}
