@@ -1,0 +1,6 @@
+{
+  "name": "BrightPath — School Dropout Tracking & Follow-up System",
+  "description": "Smart educational retention platform for monitoring attendance, identifying early-warning dropout indicators, coordinating teacher and counsellor follow-ups, and engaging parents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

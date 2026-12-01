@@ -1,0 +1,909 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile with role-based access control metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "teacher", "counsellor", "parent"]
+        },
+        "requestedRole": {
+          "type": "string",
+          "enum": ["admin", "teacher", "counsellor", "parent"]
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "pending", "inactive"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "fullName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Marker document designating an authorized system administrator.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "SchoolClass": {
+      "title": "SchoolClass",
+      "description": "Academic class and section grouping.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "grade": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10
+        },
+        "academicYear": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "classTeacherUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "classTeacherName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "roomNumber": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "grade", "section", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Teacher": {
+      "title": "Teacher",
+      "description": "Faculty member record with assigned classes and subjects.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "employeeCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 30
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "subject": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "assignedClasses": {
+          "type": "array",
+          "description": "Up to 10 assigned class identifiers."
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Active", "On Leave", "Inactive"]
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "employeeCode", "fullName", "email", "subject", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Parent": {
+      "title": "Parent",
+      "description": "Parent or guardian contact record linked to enrolled students.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "studentIds": {
+          "type": "array",
+          "description": "Up to 10 linked student IDs."
+        },
+        "preferredChannel": {
+          "type": "string",
+          "enum": ["Phone", "Email", "SMS", "In-Person"]
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "fullName", "phone", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Student": {
+      "title": "Student",
+      "description": "Student academic profile, guardian linkage, and attendance risk metrics.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentCode": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["Male", "Female", "Other"]
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "classId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "className": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "section": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 10
+        },
+        "parentUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "parentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "parentContact": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 32
+        },
+        "parentEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "admissionDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "enrollmentStatus": {
+          "type": "string",
+          "enum": ["Active", "At Risk", "Under Follow-up", "Transferred", "Inactive"]
+        },
+        "attendancePercentage": {
+          "type": "number"
+        },
+        "lastAttendanceDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "consecutiveAbsences": {
+          "type": "number"
+        },
+        "riskLevel": {
+          "type": "string",
+          "enum": ["Low Concern", "Medium Concern", "High Concern"]
+        },
+        "assignedTeacherUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assignedCounsellorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "studentCode",
+        "fullName",
+        "gender",
+        "dateOfBirth",
+        "classId",
+        "className",
+        "section",
+        "parentName",
+        "parentContact",
+        "admissionDate",
+        "enrollmentStatus",
+        "attendancePercentage",
+        "riskLevel",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily attendance entry for a student on a specific date.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "classId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "className": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "section": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "date": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Present", "Absent", "Leave"]
+        },
+        "remarks": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "parentUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assignedTeacherUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "markedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "markedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "studentId", "studentName", "classId", "date", "status", "markedByUid", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "RiskAssessment": {
+      "title": "RiskAssessment",
+      "description": "Attendance-based early-warning risk evaluation requiring staff review.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "classId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "className": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "attendancePercentage": {
+          "type": "number"
+        },
+        "consecutiveAbsences": {
+          "type": "number"
+        },
+        "riskCategory": {
+          "type": "string",
+          "enum": ["Low Concern", "Medium Concern", "High Concern"]
+        },
+        "reasonForAlert": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "lastAttendanceDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "recommendedFollowUp": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "reviewedByStaff": {
+          "type": "boolean"
+        },
+        "reviewedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "parentUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assignedTeacherUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assignedCounsellorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "studentId", "studentName", "attendancePercentage", "riskCategory", "reasonForAlert", "recommendedFollowUp", "reviewedByStaff", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "FollowUpCase": {
+      "title": "FollowUpCase",
+      "description": "Student follow-up intervention case assigned to a teacher or counsellor.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "className": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "parentUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "parentName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "parentContact": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "assignedToUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "assignedToName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "assignedRole": {
+          "type": "string",
+          "enum": ["teacher", "counsellor"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["Normal", "Urgent", "Critical"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "In Progress", "Parent Contacted", "Counselling Scheduled", "Resolved"]
+        },
+        "scheduledDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "reasonSummary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "outcome": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "studentId", "studentName", "assignedToName", "assignedRole", "status", "scheduledDate", "reasonSummary", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "CounsellingRecord": {
+      "title": "CounsellingRecord",
+      "description": "Counselling session documentation linked to a follow-up case and student.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "caseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "counsellorUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "counsellorName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "sessionDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "sessionType": {
+          "type": "string",
+          "enum": ["Individual", "Family Meeting", "Academic Support", "Home Visit"]
+        },
+        "observations": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "actionPlan": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "nextSessionDate": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "caseId", "studentId", "studentName", "counsellorName", "sessionDate", "sessionType", "observations", "actionPlan", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "System and staff alert notification for attendance, follow-ups, and parent outreach.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "recipientRole": {
+          "type": "string",
+          "enum": ["admin", "teacher", "counsellor", "parent", "all"]
+        },
+        "studentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "studentName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "type": {
+          "type": "string",
+          "enum": ["Repeated Absence", "Attendance Concern", "Follow-up Reminder", "Parent Communication", "Counselling Pending"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "isRead": {
+          "type": "boolean"
+        },
+        "actionPage": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "recipientRole", "type", "title", "message", "isRead", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "ParentMessage": {
+      "title": "ParentMessage",
+      "description": "Communication thread between parents and school teachers or counsellors.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "parentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "parentName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "recipientRole": {
+          "type": "string",
+          "enum": ["teacher", "counsellor", "admin"]
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "replyText": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "repliedByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Open", "Replied"]
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "parentUid", "parentName", "studentId", "studentName", "recipientRole", "subject", "body", "status", "createdByUid", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles storing role assignments and contact metadata."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Trusted admin role membership lookup docs."
+    },
+    "/classes/{classId}": {
+      "schema": { "$ref": "#/entities/SchoolClass" },
+      "description": "Academic classes and sections."
+    },
+    "/teachers/{teacherId}": {
+      "schema": { "$ref": "#/entities/Teacher" },
+      "description": "Faculty members and assigned classes."
+    },
+    "/parents/{parentId}": {
+      "schema": { "$ref": "#/entities/Parent" },
+      "description": "Parent/guardian profiles and linked students."
+    },
+    "/students/{studentId}": {
+      "schema": { "$ref": "#/entities/Student" },
+      "description": "Enrolled students with attendance and support risk indicators."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Daily attendance records per student."
+    },
+    "/riskAssessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/RiskAssessment" },
+      "description": "Early-warning attendance risk assessments."
+    },
+    "/followUpCases/{caseId}": {
+      "schema": { "$ref": "#/entities/FollowUpCase" },
+      "description": "Follow-up cases assigned to teachers and counsellors."
+    },
+    "/counsellingRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/CounsellingRecord" },
+      "description": "Counselling session records linked to follow-up cases."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Alerts and reminders for school staff and parents."
+    },
+    "/parentMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ParentMessage" },
+      "description": "Parent-school communication threads."
+    }
+  }
+}

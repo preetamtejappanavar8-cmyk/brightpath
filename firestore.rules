@@ -1,0 +1,593 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny all paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ====================
+    // GLOBAL PRIMITIVES
+    // ====================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'preetamtejappanavar4@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isStaff() {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'teacher', 'counsellor']
+      );
+    }
+
+    function isCounsellorOrAdmin() {
+      return isAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['admin', 'counsellor']
+      );
+    }
+
+    function validStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function optionalStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function validStringList(data, key, maxItems, maxItemLen) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxItems &&
+        (data[key].size() == 0 || (data[key][0] is string && data[key][0].size() <= maxItemLen))
+      );
+    }
+
+    function validCreatedTimestamps(data) {
+      return data.createdAt == request.time && data.updatedAt == request.time;
+    }
+
+    function validUpdatedTimestamp(data) {
+      return data.createdAt == existing().createdAt && data.updatedAt == request.time;
+    }
+
+    function immutableCreator(data) {
+      return data.createdByUid == existing().createdByUid;
+    }
+
+    // ====================
+    // VALIDATION BLUEPRINTS
+    // ====================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'fullName', 'role', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'fullName', 'role', 'requestedRole', 'phone', 'department', 'photoUrl', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        validStr(data.email, 3, 200) &&
+        validStr(data.fullName, 1, 120) &&
+        data.role in ['admin', 'teacher', 'counsellor', 'parent'] &&
+        (!('requestedRole' in data) || data.requestedRole in ['admin', 'teacher', 'counsellor', 'parent']) &&
+        optionalStr(data, 'phone', 32) &&
+        optionalStr(data, 'department', 100) &&
+        optionalStr(data, 'photoUrl', 500) &&
+        data.status in ['active', 'pending', 'inactive'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminMarker(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'grantedAt']) &&
+        isValidId(data.uid) &&
+        validStr(data.email, 3, 200) &&
+        data.grantedAt is timestamp;
+    }
+
+    function isValidSchoolClass(data) {
+      return data.keys().hasAll(['id', 'name', 'grade', 'section', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'name', 'grade', 'section', 'academicYear', 'classTeacherUid', 'classTeacherName', 'roomNumber', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        validStr(data.name, 1, 60) &&
+        validStr(data.grade, 1, 20) &&
+        validStr(data.section, 1, 10) &&
+        optionalStr(data, 'academicYear', 20) &&
+        optionalStr(data, 'classTeacherUid', 128) &&
+        optionalStr(data, 'classTeacherName', 120) &&
+        optionalStr(data, 'roomNumber', 30) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTeacher(data) {
+      return data.keys().hasAll(['id', 'employeeCode', 'fullName', 'email', 'subject', 'status', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'employeeCode', 'fullName', 'email', 'phone', 'subject', 'department', 'assignedClasses', 'photoUrl', 'status', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        optionalStr(data, 'userId', 128) &&
+        validStr(data.employeeCode, 2, 30) &&
+        validStr(data.fullName, 1, 120) &&
+        validStr(data.email, 3, 200) &&
+        optionalStr(data, 'phone', 32) &&
+        validStr(data.subject, 1, 80) &&
+        optionalStr(data, 'department', 80) &&
+        validStringList(data, 'assignedClasses', 10, 60) &&
+        optionalStr(data, 'photoUrl', 500) &&
+        data.status in ['Active', 'On Leave', 'Inactive'] &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidParent(data) {
+      return data.keys().hasAll(['id', 'fullName', 'phone', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'fullName', 'email', 'phone', 'address', 'studentIds', 'preferredChannel', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        optionalStr(data, 'userId', 128) &&
+        validStr(data.fullName, 1, 120) &&
+        optionalStr(data, 'email', 200) &&
+        validStr(data.phone, 5, 32) &&
+        optionalStr(data, 'address', 300) &&
+        validStringList(data, 'studentIds', 10, 128) &&
+        (!('preferredChannel' in data) || data.preferredChannel in ['Phone', 'Email', 'SMS', 'In-Person']) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudent(data) {
+      return data.keys().hasAll(['id', 'studentCode', 'fullName', 'gender', 'dateOfBirth', 'classId', 'className', 'section', 'parentName', 'parentContact', 'admissionDate', 'enrollmentStatus', 'attendancePercentage', 'riskLevel', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'studentCode', 'fullName', 'photoUrl', 'gender', 'dateOfBirth', 'classId', 'className', 'section', 'parentUid', 'parentName', 'parentContact', 'parentEmail', 'address', 'admissionDate', 'enrollmentStatus', 'attendancePercentage', 'lastAttendanceDate', 'consecutiveAbsences', 'riskLevel', 'assignedTeacherUid', 'assignedCounsellorUid', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        validStr(data.studentCode, 2, 32) &&
+        validStr(data.fullName, 1, 120) &&
+        optionalStr(data, 'photoUrl', 500) &&
+        data.gender in ['Male', 'Female', 'Other'] &&
+        validStr(data.dateOfBirth, 4, 20) &&
+        validStr(data.classId, 1, 64) &&
+        validStr(data.className, 1, 40) &&
+        validStr(data.section, 1, 10) &&
+        optionalStr(data, 'parentUid', 128) &&
+        validStr(data.parentName, 1, 120) &&
+        validStr(data.parentContact, 5, 32) &&
+        optionalStr(data, 'parentEmail', 200) &&
+        optionalStr(data, 'address', 300) &&
+        validStr(data.admissionDate, 4, 20) &&
+        data.enrollmentStatus in ['Active', 'At Risk', 'Under Follow-up', 'Transferred', 'Inactive'] &&
+        data.attendancePercentage is number &&
+        data.attendancePercentage >= 0 &&
+        data.attendancePercentage <= 100 &&
+        optionalStr(data, 'lastAttendanceDate', 20) &&
+        (!('consecutiveAbsences' in data) || (data.consecutiveAbsences is number && data.consecutiveAbsences >= 0 && data.consecutiveAbsences <= 365)) &&
+        data.riskLevel in ['Low Concern', 'Medium Concern', 'High Concern'] &&
+        optionalStr(data, 'assignedTeacherUid', 128) &&
+        optionalStr(data, 'assignedCounsellorUid', 128) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAttendanceRecord(data) {
+      return data.keys().hasAll(['id', 'studentId', 'studentName', 'classId', 'date', 'status', 'markedByUid', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'studentId', 'studentName', 'classId', 'className', 'section', 'date', 'status', 'remarks', 'parentUid', 'assignedTeacherUid', 'markedByUid', 'markedByName', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.studentId) &&
+        validStr(data.studentName, 1, 120) &&
+        validStr(data.classId, 1, 64) &&
+        optionalStr(data, 'className', 40) &&
+        optionalStr(data, 'section', 10) &&
+        validStr(data.date, 8, 20) &&
+        data.status in ['Present', 'Absent', 'Leave'] &&
+        optionalStr(data, 'remarks', 300) &&
+        optionalStr(data, 'parentUid', 128) &&
+        optionalStr(data, 'assignedTeacherUid', 128) &&
+        isValidId(data.markedByUid) &&
+        optionalStr(data, 'markedByName', 120) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRiskAssessment(data) {
+      return data.keys().hasAll(['id', 'studentId', 'studentName', 'attendancePercentage', 'riskCategory', 'reasonForAlert', 'recommendedFollowUp', 'reviewedByStaff', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'studentId', 'studentName', 'classId', 'className', 'attendancePercentage', 'consecutiveAbsences', 'riskCategory', 'reasonForAlert', 'lastAttendanceDate', 'recommendedFollowUp', 'reviewedByStaff', 'reviewedByName', 'parentUid', 'assignedTeacherUid', 'assignedCounsellorUid', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.studentId) &&
+        validStr(data.studentName, 1, 120) &&
+        optionalStr(data, 'classId', 64) &&
+        optionalStr(data, 'className', 40) &&
+        data.attendancePercentage is number &&
+        data.attendancePercentage >= 0 &&
+        data.attendancePercentage <= 100 &&
+        (!('consecutiveAbsences' in data) || (data.consecutiveAbsences is number && data.consecutiveAbsences >= 0 && data.consecutiveAbsences <= 365)) &&
+        data.riskCategory in ['Low Concern', 'Medium Concern', 'High Concern'] &&
+        validStr(data.reasonForAlert, 1, 400) &&
+        optionalStr(data, 'lastAttendanceDate', 20) &&
+        validStr(data.recommendedFollowUp, 1, 300) &&
+        data.reviewedByStaff is bool &&
+        optionalStr(data, 'reviewedByName', 120) &&
+        optionalStr(data, 'parentUid', 128) &&
+        optionalStr(data, 'assignedTeacherUid', 128) &&
+        optionalStr(data, 'assignedCounsellorUid', 128) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFollowUpCase(data) {
+      return data.keys().hasAll(['id', 'studentId', 'studentName', 'assignedToName', 'assignedRole', 'status', 'scheduledDate', 'reasonSummary', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'studentId', 'studentName', 'className', 'parentUid', 'parentName', 'parentContact', 'assignedToUid', 'assignedToName', 'assignedRole', 'priority', 'status', 'scheduledDate', 'reasonSummary', 'notes', 'outcome', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.studentId) &&
+        validStr(data.studentName, 1, 120) &&
+        optionalStr(data, 'className', 40) &&
+        optionalStr(data, 'parentUid', 128) &&
+        optionalStr(data, 'parentName', 120) &&
+        optionalStr(data, 'parentContact', 32) &&
+        optionalStr(data, 'assignedToUid', 128) &&
+        validStr(data.assignedToName, 1, 120) &&
+        data.assignedRole in ['teacher', 'counsellor'] &&
+        (!('priority' in data) || data.priority in ['Normal', 'Urgent', 'Critical']) &&
+        data.status in ['Pending', 'In Progress', 'Parent Contacted', 'Counselling Scheduled', 'Resolved'] &&
+        validStr(data.scheduledDate, 4, 20) &&
+        validStr(data.reasonSummary, 1, 400) &&
+        optionalStr(data, 'notes', 1500) &&
+        optionalStr(data, 'outcome', 500) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCounsellingRecord(data) {
+      return data.keys().hasAll(['id', 'caseId', 'studentId', 'studentName', 'counsellorName', 'sessionDate', 'sessionType', 'observations', 'actionPlan', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'caseId', 'studentId', 'studentName', 'counsellorUid', 'counsellorName', 'sessionDate', 'sessionType', 'observations', 'actionPlan', 'nextSessionDate', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.caseId) &&
+        isValidId(data.studentId) &&
+        validStr(data.studentName, 1, 120) &&
+        optionalStr(data, 'counsellorUid', 128) &&
+        validStr(data.counsellorName, 1, 120) &&
+        validStr(data.sessionDate, 4, 20) &&
+        data.sessionType in ['Individual', 'Family Meeting', 'Academic Support', 'Home Visit'] &&
+        validStr(data.observations, 1, 1500) &&
+        validStr(data.actionPlan, 1, 1000) &&
+        optionalStr(data, 'nextSessionDate', 20) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['id', 'recipientRole', 'type', 'title', 'message', 'isRead', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'recipientUid', 'recipientRole', 'studentId', 'studentName', 'type', 'title', 'message', 'isRead', 'actionPage', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        optionalStr(data, 'recipientUid', 128) &&
+        data.recipientRole in ['admin', 'teacher', 'counsellor', 'parent', 'all'] &&
+        optionalStr(data, 'studentId', 128) &&
+        optionalStr(data, 'studentName', 120) &&
+        data.type in ['Repeated Absence', 'Attendance Concern', 'Follow-up Reminder', 'Parent Communication', 'Counselling Pending'] &&
+        validStr(data.title, 1, 160) &&
+        validStr(data.message, 1, 500) &&
+        data.isRead is bool &&
+        optionalStr(data, 'actionPage', 60) &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidParentMessage(data) {
+      return data.keys().hasAll(['id', 'parentUid', 'parentName', 'studentId', 'studentName', 'recipientRole', 'subject', 'body', 'status', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'parentUid', 'parentName', 'studentId', 'studentName', 'recipientRole', 'subject', 'body', 'replyText', 'repliedByName', 'status', 'createdByUid', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.parentUid) &&
+        validStr(data.parentName, 1, 120) &&
+        isValidId(data.studentId) &&
+        validStr(data.studentName, 1, 120) &&
+        data.recipientRole in ['teacher', 'counsellor', 'admin'] &&
+        validStr(data.subject, 1, 160) &&
+        validStr(data.body, 1, 1500) &&
+        optionalStr(data, 'replyText', 1500) &&
+        optionalStr(data, 'repliedByName', 120) &&
+        data.status in ['Open', 'Replied'] &&
+        isValidId(data.createdByUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ====================
+    // COLLECTION RULES
+    // ====================
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || request.auth.token.email == 'preetamtejappanavar4@gmail.com');
+      allow create: if isValidId(userId) && isVerifiedUser() && isValidUserProfile(incoming()) &&
+        validCreatedTimestamps(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        userId == request.auth.uid &&
+        (
+          isBootstrappedAdmin() ||
+          (incoming().role == 'parent' && incoming().status == 'active')
+        );
+      allow update: if isValidId(userId) && isVerifiedUser() && isValidUserProfile(incoming()) &&
+        validUpdatedTimestamp(incoming()) &&
+        incoming().uid == existing().uid &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().status == existing().status &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'department', 'photoUrl', 'requestedRole', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || request.auth.token.email == 'preetamtejappanavar4@gmail.com');
+      allow create: if isValidId(adminId) && isBootstrappedAdmin() && isValidAdminMarker(incoming()) &&
+        incoming().uid == adminId && incoming().grantedAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isBootstrappedAdmin();
+    }
+
+    match /classes/{classId} {
+      allow get: if isValidId(classId) && isStaff();
+      allow list: if isVerifiedUser() && (
+        resource.data.createdByUid == request.auth.uid ||
+        resource.data.classTeacherUid == request.auth.uid ||
+        request.auth.token.email == 'preetamtejappanavar4@gmail.com'
+      );
+      allow create: if isValidId(classId) && isAdmin() && isValidSchoolClass(incoming()) &&
+        incoming().id == classId &&
+        incoming().createdByUid == request.auth.uid &&
+        validCreatedTimestamps(incoming());
+      allow update: if isValidId(classId) && isAdmin() && isValidSchoolClass(incoming()) &&
+        incoming().id == existing().id &&
+        immutableCreator(incoming()) &&
+        validUpdatedTimestamp(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'grade', 'section', 'academicYear', 'classTeacherUid', 'classTeacherName', 'roomNumber', 'updatedAt']);
+      allow delete: if isValidId(classId) && isAdmin();
+    }
+
+    match /teachers/{teacherId} {
+      allow get: if isValidId(teacherId) && isStaff();
+      allow list: if isVerifiedUser() && (
+        resource.data.createdByUid == request.auth.uid ||
+        resource.data.userId == request.auth.uid ||
+        request.auth.token.email == 'preetamtejappanavar4@gmail.com'
+      );
+      allow create: if isValidId(teacherId) && isAdmin() && isValidTeacher(incoming()) &&
+        incoming().id == teacherId &&
+        incoming().createdByUid == request.auth.uid &&
+        validCreatedTimestamps(incoming());
+      allow update: if isValidId(teacherId) && isAdmin() && isValidTeacher(incoming()) &&
+        incoming().id == existing().id &&
+        immutableCreator(incoming()) &&
+        validUpdatedTimestamp(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'employeeCode', 'fullName', 'email', 'phone', 'subject', 'department', 'assignedClasses', 'photoUrl', 'status', 'updatedAt']);
+      allow delete: if isValidId(teacherId) && isAdmin();
+    }
+
+    match /parents/{parentId} {
+      allow get: if isValidId(parentId) && (isStaff() || (isVerifiedUser() && existing().userId == request.auth.uid));
+      allow list: if isVerifiedUser() && (
+        resource.data.createdByUid == request.auth.uid ||
+        resource.data.userId == request.auth.uid ||
+        request.auth.token.email == 'preetamtejappanavar4@gmail.com'
+      );
+      allow create: if isValidId(parentId) && isStaff() && isValidParent(incoming()) &&
+        incoming().id == parentId &&
+        incoming().createdByUid == request.auth.uid &&
+        validCreatedTimestamps(incoming());
+      allow update: if isValidId(parentId) && isStaff() && isValidParent(incoming()) &&
+        incoming().id == existing().id &&
+        immutableCreator(incoming()) &&
+        validUpdatedTimestamp(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['userId', 'fullName', 'email', 'phone', 'address', 'studentIds', 'preferredChannel', 'updatedAt']);
+      allow delete: if isValidId(parentId) && isAdmin();
+    }
+
+    match /students/{studentId} {
+      allow get: if isValidId(studentId) && (isStaff() || (isVerifiedUser() && existing().parentUid == request.auth.uid));
+      allow list: if isVerifiedUser() && (
+        resource.data.parentUid == request.auth.uid ||
+        resource.data.assignedTeacherUid == request.auth.uid ||
+        resource.data.assignedCounsellorUid == request.auth.uid ||
+        resource.data.createdByUid == request.auth.uid ||
+        request.auth.token.email == 'preetamtejappanavar4@gmail.com'
+      );
+      allow create: if isValidId(studentId) && isStaff() && isValidStudent(incoming()) &&
+        incoming().id == studentId &&
+        incoming().createdByUid == request.auth.uid &&
+        validCreatedTimestamps(incoming());
+      allow update: if isValidId(studentId) && isStaff() && isValidStudent(incoming()) &&
+        incoming().id == existing().id &&
+        immutableCreator(incoming()) &&
+        validUpdatedTimestamp(incoming()) &&
+        (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['attendancePercentage', 'lastAttendanceDate', 'consecutiveAbsences', 'riskLevel', 'enrollmentStatus', 'updatedAt'])
+        );
+      allow delete: if isValidId(studentId) && isAdmin();
+    }
+
+    match /attendance/{attendanceId} {
+      allow get: if isValidId(attendanceId) && (isStaff() || (isVerifiedUser() && existing().parentUid == request.auth.uid));
+      allow list: if isVerifiedUser() && (
+        resource.data.parentUid == request.auth.uid ||
+        resource.data.assignedTeacherUid == request.auth.uid ||
+        resource.data.markedByUid == request.auth.uid ||
+        resource.data.createdByUid == request.auth.uid ||
+        request.auth.token.email == 'preetamtejappanavar4@gmail.com'
+      );
+      allow create: if isValidId(attendanceId) && isStaff() && isValidAttendanceRecord(incoming()) &&
+        incoming().id == attendanceId &&
+        incoming().markedByUid == request.auth.uid &&
+        incoming().createdByUid == request.auth.uid &&
+        validCreatedTimestamps(incoming()) &&
+        exists(/databases/$(database)/documents/students/$(incoming().studentId));
+      allow update: if isValidId(attendanceId) && isStaff() && isValidAttendanceRecord(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().studentId == existing().studentId &&
+        immutableCreator(incoming()) &&
+        validUpdatedTimestamp(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'remarks', 'markedByUid', 'markedByName', 'updatedAt']);
+      allow delete: if isValidId(attendanceId) && isAdmin();
+    }
+
+    match /riskAssessments/{assessmentId} {
+      allow get: if isValidId(assessmentId) && (isStaff() || (isVerifiedUser() && existing().parentUid == request.auth.uid));
+      allow list: if isVerifiedUser() && (
+        resource.data.parentUid == request.auth.uid ||
+        resource.data.assignedTeacherUid == request.auth.uid ||
+        resource.data.assignedCounsellorUid == request.auth.uid ||
+        resource.data.createdByUid == request.auth.uid ||
+        request.auth.token.email == 'preetamtejappanavar4@gmail.com'
+      );
+      allow create: if isValidId(assessmentId) && isStaff() && isValidRiskAssessment(incoming()) &&
+        incoming().id == assessmentId &&
+        incoming().createdByUid == request.auth.uid &&
+        validCreatedTimestamps(incoming()) &&
+        exists(/databases/$(database)/documents/students/$(incoming().studentId));
+      allow update: if isValidId(assessmentId) && isStaff() && isValidRiskAssessment(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().studentId == existing().studentId &&
+        immutableCreator(incoming()) &&
+        validUpdatedTimestamp(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['attendancePercentage', 'consecutiveAbsences', 'riskCategory', 'reasonForAlert', 'lastAttendanceDate', 'recommendedFollowUp', 'reviewedByStaff', 'reviewedByName', 'updatedAt']);
+      allow delete: if isValidId(assessmentId) && isAdmin();
+    }
+
+    match /followUpCases/{caseId} {
+      allow get: if isValidId(caseId) && (isStaff() || (isVerifiedUser() && existing().parentUid == request.auth.uid));
+      allow list: if isVerifiedUser() && (
+        resource.data.parentUid == request.auth.uid ||
+        resource.data.assignedToUid == request.auth.uid ||
+        resource.data.createdByUid == request.auth.uid ||
+        request.auth.token.email == 'preetamtejappanavar4@gmail.com'
+      );
+      allow create: if isValidId(caseId) && isStaff() && isValidFollowUpCase(incoming()) &&
+        incoming().id == caseId &&
+        incoming().createdByUid == request.auth.uid &&
+        validCreatedTimestamps(incoming()) &&
+        exists(/databases/$(database)/documents/students/$(incoming().studentId));
+      allow update: if isValidId(caseId) && isStaff() && isValidFollowUpCase(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().studentId == existing().studentId &&
+        immutableCreator(incoming()) &&
+        validUpdatedTimestamp(incoming()) &&
+        (
+          isAdmin() ||
+          (
+            existing().status != 'Resolved' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['assignedToUid', 'assignedToName', 'assignedRole', 'priority', 'status', 'scheduledDate', 'notes', 'outcome', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(caseId) && isAdmin();
+    }
+
+    match /counsellingRecords/{recordId} {
+      allow get: if isValidId(recordId) && isStaff();
+      allow list: if isVerifiedUser() && (
+        resource.data.counsellorUid == request.auth.uid ||
+        resource.data.createdByUid == request.auth.uid ||
+        request.auth.token.email == 'preetamtejappanavar4@gmail.com'
+      );
+      allow create: if isValidId(recordId) && isCounsellorOrAdmin() && isValidCounsellingRecord(incoming()) &&
+        incoming().id == recordId &&
+        incoming().createdByUid == request.auth.uid &&
+        validCreatedTimestamps(incoming()) &&
+        exists(/databases/$(database)/documents/followUpCases/$(incoming().caseId)) &&
+        exists(/databases/$(database)/documents/students/$(incoming().studentId));
+      allow update: if isValidId(recordId) && isCounsellorOrAdmin() && isValidCounsellingRecord(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().caseId == existing().caseId &&
+        incoming().studentId == existing().studentId &&
+        immutableCreator(incoming()) &&
+        validUpdatedTimestamp(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['sessionDate', 'sessionType', 'observations', 'actionPlan', 'nextSessionDate', 'updatedAt']);
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && (isStaff() || (isVerifiedUser() && existing().recipientUid == request.auth.uid));
+      allow list: if isVerifiedUser() && (
+        resource.data.recipientUid == request.auth.uid ||
+        resource.data.createdByUid == request.auth.uid ||
+        request.auth.token.email == 'preetamtejappanavar4@gmail.com'
+      );
+      allow create: if isValidId(notificationId) && isStaff() && isValidNotification(incoming()) &&
+        incoming().id == notificationId &&
+        incoming().createdByUid == request.auth.uid &&
+        validCreatedTimestamps(incoming());
+      allow update: if isValidId(notificationId) && isVerifiedUser() && isValidNotification(incoming()) &&
+        incoming().id == existing().id &&
+        immutableCreator(incoming()) &&
+        validUpdatedTimestamp(incoming()) &&
+        (
+          isAdmin() ||
+          (
+            (isStaff() || existing().recipientUid == request.auth.uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    match /parentMessages/{messageId} {
+      allow get: if isValidId(messageId) && (isStaff() || (isVerifiedUser() && existing().parentUid == request.auth.uid));
+      allow list: if isVerifiedUser() && (
+        resource.data.parentUid == request.auth.uid ||
+        resource.data.createdByUid == request.auth.uid ||
+        request.auth.token.email == 'preetamtejappanavar4@gmail.com'
+      );
+      allow create: if isValidId(messageId) && isVerifiedUser() && isValidParentMessage(incoming()) &&
+        incoming().id == messageId &&
+        incoming().createdByUid == request.auth.uid &&
+        (incoming().parentUid == request.auth.uid || isStaff()) &&
+        incoming().status == 'Open' &&
+        validCreatedTimestamps(incoming()) &&
+        exists(/databases/$(database)/documents/students/$(incoming().studentId));
+      allow update: if isValidId(messageId) && isStaff() && isValidParentMessage(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().parentUid == existing().parentUid &&
+        incoming().studentId == existing().studentId &&
+        immutableCreator(incoming()) &&
+        validUpdatedTimestamp(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['replyText', 'repliedByName', 'status', 'updatedAt']);
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+  }
+}
